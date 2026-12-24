@@ -2,3 +2,5 @@
 - [x] Remove Current Work from the homepage and update navigation/return targets (DynamicSidebar has no section links).
 - [x] Verify desktop/mobile layout, both detail windows, and date tests.
 - [x] Add the supplied Safran photo to its card and detail window.
+- [x] Remove the rocket sequence’s all-frames loading gate and avoid unnecessary rendering.
+- [x] Verify progressive loading, scrolling, and failure recovery on desktop/mobile.

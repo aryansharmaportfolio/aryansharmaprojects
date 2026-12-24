@@ -15,6 +15,7 @@ const Hero = () => {
   const frameCount = 136; 
   const imagesRef = useRef<HTMLImageElement[]>([]);
   const requestRef = useRef<number | null>(null);
+  const redrawRef = useRef<() => void>(() => {});
 
   // WEBGL REFS
   const glRef = useRef<WebGLRenderingContext | null>(null);
@@ -36,27 +37,58 @@ const Hero = () => {
     };
   }, [isLoaded]);
 
-  // 1. PRELOAD IMAGES
+  // Show the first usable frame, then fill the sequence with a bounded queue.
+  // A slow/missing later frame must never hold the entire portfolio hostage.
   useEffect(() => {
-    let loadedCount = 0;
-    const imageArray: HTMLImageElement[] = [];
+    let cancelled = false;
+    let nextFrame = 1;
+    const activeImages = new Set<HTMLImageElement>();
+    imagesRef.current = new Array(frameCount);
+    const releaseLoading = () => {
+      if (!cancelled) setIsLoaded(true);
+    };
+    const loadingDeadline = window.setTimeout(releaseLoading, 4000);
 
-    for (let i = 1; i <= frameCount; i++) {
+    const loadFrame = (index: number, done: () => void) => {
       const img = new Image();
-      const fileName = `ezgif-frame-${i.toString().padStart(3, "0")}.jpg`;
-      img.src = `/hero-frames/${fileName}`;
-      
-      img.onload = () => {
-        loadedCount++;
-        if (loadedCount === frameCount) setTimeout(() => setIsLoaded(true), 500);
+      activeImages.add(img);
+      img.decoding = "async";
+      img.fetchPriority = index === 0 ? "high" : "low";
+      const finish = (success: boolean) => {
+        activeImages.delete(img);
+        img.onload = null;
+        img.onerror = null;
+        if (cancelled) return;
+        if (success) {
+          imagesRef.current[index] = img;
+          releaseLoading();
+          window.clearTimeout(loadingDeadline);
+          redrawRef.current();
+        }
+        done();
       };
-      img.onerror = () => {
-        loadedCount++; 
-        if (loadedCount === frameCount) setIsLoaded(true);
-      };
-      imageArray.push(img);
-    }
-    imagesRef.current = imageArray;
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
+      img.src = `/hero-frames/ezgif-frame-${(index + 1).toString().padStart(3, "0")}.jpg`;
+    };
+    const loadNext = () => {
+      if (cancelled || nextFrame >= frameCount) return;
+      loadFrame(nextFrame++, loadNext);
+    };
+    // Give the opening frame exclusive priority before starting four workers.
+    loadFrame(0, () => {
+      for (let worker = 0; worker < 4; worker++) loadNext();
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loadingDeadline);
+      activeImages.forEach(img => {
+        img.onload = null;
+        img.onerror = null;
+        img.removeAttribute("src");
+      });
+      redrawRef.current = () => {};
+    };
   }, []);
 
   // 2. INITIALIZE WEBGL (The Engine)
@@ -119,6 +151,17 @@ const Hero = () => {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     textureRef.current = texture;
 
+    return () => {
+      gl.deleteTexture(texture);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vert);
+      gl.deleteShader(frag);
+      glRef.current = null;
+      programRef.current = null;
+      textureRef.current = null;
+    };
+
   }, []); // Run once on mount
 
   // 3. THE RENDER LOOP
@@ -133,7 +176,9 @@ const Hero = () => {
     const uTimeLoc = gl.getUniformLocation(program, "uTime");
     const uResolutionLoc = gl.getUniformLocation(program, "uResolution");
 
+    let uploadedImage: HTMLImageElement | undefined;
     const render = () => {
+      requestRef.current = null;
       const container = containerRef.current;
       if (!container) return;
 
@@ -144,10 +189,7 @@ const Hero = () => {
       setScrollProgress(progress);
 
       // --- OPTIMIZATION: Heavy Culling ---
-      if (rawProgress > 1.2) {
-        requestRef.current = requestAnimationFrame(render);
-        return;
-      }
+      if (rawProgress > 1.2) return;
 
       // 1. Get Current Image Frame
       if (imagesRef.current.length > 0) {
@@ -155,7 +197,14 @@ const Hero = () => {
           frameCount - 1,
           Math.floor(progress * (frameCount - 1))
         );
-        const img = imagesRef.current[frameIndex];
+        // Use the nearest available frame while the rest download (never blank).
+        let img = imagesRef.current[frameIndex];
+        if (!img) {
+          for (let offset = 1; offset < frameCount; offset++) {
+            img = imagesRef.current[frameIndex - offset] || imagesRef.current[frameIndex + offset];
+            if (img) break;
+          }
+        }
 
         if (img && img.complete && img.naturalWidth > 0) {
            // 2. RESIZE CANVAS
@@ -170,8 +219,12 @@ const Hero = () => {
            }
 
            // 3. UPLOAD TEXTURE TO GPU
-           gl.bindTexture(gl.TEXTURE_2D, textureRef.current);
-           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+           if (uploadedImage !== img) {
+             gl.bindTexture(gl.TEXTURE_2D, textureRef.current);
+             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+             uploadedImage = img;
+           }
+           canvasRef.current?.setAttribute("data-frame", String(imagesRef.current.indexOf(img)));
 
            // 4. UPDATE UNIFORMS
            gl.uniform1f(uScrollLoc, progress);
@@ -182,11 +235,23 @@ const Hero = () => {
            gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       }
-      requestRef.current = requestAnimationFrame(render);
     };
 
-    render();
-    return () => { if (requestRef.current) cancelAnimationFrame(requestRef.current); };
+    // No perpetual React updates or repeated GPU uploads while standing still.
+    const scheduleRender = () => {
+      if (requestRef.current === null) requestRef.current = requestAnimationFrame(render);
+    };
+    redrawRef.current = scheduleRender;
+    window.addEventListener("scroll", scheduleRender, { passive: true });
+    window.addEventListener("resize", scheduleRender);
+    scheduleRender();
+    return () => {
+      window.removeEventListener("scroll", scheduleRender);
+      window.removeEventListener("resize", scheduleRender);
+      redrawRef.current = () => {};
+      if (requestRef.current !== null) cancelAnimationFrame(requestRef.current);
+      requestRef.current = null;
+    };
   }, [isLoaded]);
 
   // CSS Transforms for Title
@@ -201,7 +266,9 @@ const Hero = () => {
       <div className="fixed top-0 left-0 w-full h-[100dvh] z-0 overflow-hidden bg-[#2b2b2b]">
         
         {/* Loading Overlay */}
-        <div 
+        <div
+          data-testid="hero-loader"
+          data-state={isLoaded ? "ready" : "loading"}
           className={cn(
             "absolute inset-0 z-50 flex flex-col items-center justify-center bg-background transition-opacity duration-1000",
             isLoaded ? "opacity-0 pointer-events-none" : "opacity-100"
@@ -221,9 +288,17 @@ const Hero = () => {
         <div className={cn("relative w-full h-full transition-opacity duration-1000", isLoaded ? "opacity-100" : "opacity-0")}>
             
             {/* THE WEBGL CANVAS - Use object-cover positioning for mobile crop instead of squish */}
-            <canvas 
+            {/* Also provides the opening image on devices without WebGL. */}
+            <img
+              src="/hero-frames/ezgif-frame-001.jpg"
+              alt=""
+              fetchPriority="high"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <canvas
+              data-testid="hero-canvas"
               ref={canvasRef} 
-              className="w-full h-full block object-cover object-center" 
+              className="relative w-full h-full block object-cover object-center" 
             />
 
             {/* Title Overlay - Improved mobile visibility */}

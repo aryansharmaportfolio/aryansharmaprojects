@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import ClubCard from "./ClubCard";
 import TypewriterHeader from "./TypewriterHeader";
 import MaskedTextReveal from "./motion/MaskedTextReveal";
+import MagneticTilt from "./motion/MagneticTilt";
 import StaggerContainer, { StaggerItem } from "./motion/StaggerContainer";
 
 interface Club {
@@ -58,11 +59,13 @@ const Clubs = () => {
         <StaggerContainer className="grid sm:grid-cols-2 md:grid-cols-3 gap-6 sm:gap-8">
           {clubs.map((club) => (
             <StaggerItem key={club.id}>
+              <MagneticTilt intensity={5}>
               <ClubCard
                 {...club}
                 onClick={() => navigate(`/club/${club.id}`)}
                 isExpanded={false}
               />
+              </MagneticTilt>
             </StaggerItem>
           ))}
         </StaggerContainer>

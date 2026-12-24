@@ -2,6 +2,7 @@ import ExperienceCard from "./ExperienceCard";
 import { experiences } from "@/lib/experiences";
 import TypewriterHeader from "./TypewriterHeader";
 import MaskedTextReveal from "./motion/MaskedTextReveal";
+import MagneticTilt from "./motion/MagneticTilt";
 import StaggerContainer, { StaggerItem } from "./motion/StaggerContainer";
 
 const Experiences = () => {
@@ -27,7 +28,9 @@ const Experiences = () => {
         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
           {experiences.map((experience) => (
             <StaggerItem key={experience.id}>
-              <ExperienceCard {...experience} />
+              <MagneticTilt intensity={5}>
+                <ExperienceCard {...experience} />
+              </MagneticTilt>
             </StaggerItem>
           ))}
         </StaggerContainer>

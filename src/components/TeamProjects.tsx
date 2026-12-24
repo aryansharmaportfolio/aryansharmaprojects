@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import TypewriterHeader from "./TypewriterHeader";
 import MaskedTextReveal from "./motion/MaskedTextReveal";
+import MagneticTilt from "./motion/MagneticTilt";
 import StaggerContainer, { StaggerItem } from "./motion/StaggerContainer";
 import { Card } from "./ui/card";
 
@@ -56,6 +57,7 @@ const TeamProjects = () => {
         <StaggerContainer className="grid sm:grid-cols-2 gap-6 sm:gap-8">
           {projects.map((project) => (
             <StaggerItem key={project.id}>
+              <MagneticTilt intensity={5}>
               <Card
                 className="relative overflow-hidden cursor-pointer group bg-card/80 backdrop-blur border-white/5 transition-all duration-500 hover:border-white/20 hover:shadow-2xl"
                 onClick={() => handleCardClick(project.id)}
@@ -98,6 +100,7 @@ const TeamProjects = () => {
                   <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
                 </div>
               </Card>
+              </MagneticTilt>
             </StaggerItem>
           ))}
         </StaggerContainer>

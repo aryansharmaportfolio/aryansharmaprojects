@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Mail, Linkedin, X } from "lucide-react";
+import { Linkedin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import profilePicture from "@/assets/profile-picture.jpg";
 import TypewriterHeader from "./TypewriterHeader";
@@ -117,13 +117,6 @@ const AboutMe = () => {
             
             <div className="flex flex-wrap gap-4 justify-center">
               <Button variant="outline" className="gap-2 border-white/20 text-white hover:bg-white hover:text-black transition-all" asChild>
-                <a href="mailto:aryansharmaus2021@gmail.com">
-                  <Mail className="w-5 h-5" />
-                  Email
-                </a>
-              </Button>
-
-              <Button variant="outline" className="gap-2 border-white/20 text-white hover:bg-white hover:text-black transition-all" asChild>
                 <a href="https://www.linkedin.com/in/aryan-in-aerospace/" target="_blank" rel="noopener noreferrer">
                   <Linkedin className="w-5 h-5" />
                   LinkedIn
@@ -141,7 +134,7 @@ const AboutMe = () => {
             </MaskedTextReveal>
             
             <motion.div 
-              className="space-y-4 text-lg text-gray-300 leading-relaxed"
+              className="space-y-4 text-lg text-white/90 leading-relaxed"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}

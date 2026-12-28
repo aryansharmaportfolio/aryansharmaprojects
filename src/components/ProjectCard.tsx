@@ -46,7 +46,7 @@ const ProjectCard = ({
         />
         
         {/* Dark gradient for text readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-80 group-hover:opacity-70 transition-opacity duration-300" />
+        <div className="card-scrim absolute inset-0" />
         
         {/* Shine effect on hover */}
         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none">

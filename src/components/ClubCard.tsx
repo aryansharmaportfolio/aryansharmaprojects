@@ -27,7 +27,7 @@ const ClubCard = ({
       <div className="absolute inset-0">
         <img src={logo} alt={name} className="w-full h-full object-cover" />
         {/* Dark gradient for text readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+        <div className="card-scrim absolute inset-0" />
         
         {/* Simple black overlay on hover */}
         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10" />

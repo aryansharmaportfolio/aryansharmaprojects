@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+.card-scrim,
 .experience-card-shade {
   background: linear-gradient(to top, hsl(var(--experience-scrim) / 0.9), hsl(var(--experience-scrim) / 0.4), transparent);
 }
